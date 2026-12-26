@@ -1,0 +1,11 @@
+{
+  "name": "notes-forge",
+  "version": "1.0.0",
+  "description": "NotesForge — rich notes workspace with folders, tags, pin/archive, search and markdown export (0-dep vanilla JS)",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/" },
+  "author": "user",
+  "license": "MIT",
+  "keywords": ["notes", "workspace", "markdown", "vanilla"]
+}

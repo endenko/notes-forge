@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NotesForge — Ghi chú thông minh</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="brand-emoji">⚒️</span> <span>NotesForge</span></div>
+    <div class="topbar-stats" id="topbarStats"></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="dashboard">📊 Tổng quan</button>
+    <button class="tab" data-view="notes">📝 Ghi chú</button>
+    <button class="tab" data-view="add">➕ Thêm ghi chú</button>
+  </nav>
+
+  <main class="content">
+    <!-- Dashboard -->
+    <section class="view active" id="view-dashboard">
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="dashboard-grid">
+        <div class="card">
+          <h2>🕐 Gần đây</h2>
+          <div id="recentNotes"></div>
+        </div>
+        <div class="card">
+          <h2>📁 Theo thư mục</h2>
+          <div id="folderStats"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notes -->
+    <section class="view" id="view-notes">
+      <div class="toolbar">
+        <input id="searchInput" type="text" placeholder="Tìm theo tiêu đề / nội dung / tag...">
+        <select id="folderFilter"><option value="">Tất cả thư mục</option></select>
+        <select id="tagFilter"><option value="">Tất cả tags</option></select>
+        <select id="archivedFilter">
+          <option value="active">Hoạt động</option>
+          <option value="all">Tất cả</option>
+          <option value="archived">Đã lưu trữ</option>
+        </select>
+        <select id="sortBy">
+          <option value="updatedAt">Mới nhất</option>
+          <option value="createdAt">Tạo mới nhất</option>
+          <option value="title">Tên A-Z</option>
+          <option value="words">Dài nhất</option>
+          <option value="pinned">Ghim trước</option>
+        </select>
+      </div>
+      <div class="notes-grid" id="notesGrid"></div>
+    </section>
+
+    <!-- Add / Edit -->
+    <section class="view" id="view-add">
+      <div class="card">
+        <h2 id="formTitle">➕ Tạo ghi chú mới</h2>
+        <form id="noteForm">
+          <label>Tiêu đề
+            <input id="fTitle" type="text" placeholder="VD: Roadmap Q1" required maxlength="120">
+          </label>
+          <label>Nội dung
+            <textarea id="fBody" rows="10" placeholder="Viết ghi chú..." maxlength="5000"></textarea>
+          </label>
+          <div class="form-row">
+            <label>Thư mục
+              <select id="fFolder"></select>
+            </label>
+            <label>Màu
+              <select id="fColor"></select>
+            </label>
+          </div>
+          <label>Tags (cách nhau bằng dấu phẩy)
+            <input id="fTags" type="text" placeholder="planning, q1, roadmap">
+          </label>
+          <div class="toggle-row">
+            <label class="toggle-label"><input type="checkbox" id="fPinned"> Ghim ghi chú</label>
+            <label class="toggle-label"><input type="checkbox" id="fArchived"> Đã lưu trữ</label>
+          </div>
+          <div class="wordcount-hint"><span id="wordCount">0</span> từ</div>
+          <button class="btn-primary" type="submit">Lưu ghi chú</button>
+          <button type="button" class="btn-ghost" id="btnExport">📄 Tải Markdown</button>
+          <button type="button" class="btn-ghost" id="btnCancelEdit" style="display:none">Hủy</button>
+          <button type="button" class="btn-danger" id="btnDelete" style="display:none">🗑️ Xóa ghi chú</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">NotesForge · Ghi chú thông minh — lưu trên máy bạn</footer>
+</div>
+<div class="toast" id="toast"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

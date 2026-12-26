@@ -3,7 +3,7 @@ import {
   STORAGE_KEY, FOLDERS, NOTE_COLORS, normalizeState, noteCount, pinnedCount,
   archivedCount, tagCount, folderCount, totalWords, allTags, allFolders,
   filterNotes, sortNotes, stats, folderBreakdown, recentNotes,
-  addNote, updateNote, deleteNote, togglePin, toggleArchive, exportMarkdown,
+  addNote, updateNote, deleteNote, togglePin, toggleArchive, exportMarkdown, topTags, exportAllMarkdown,
   excerpt, wordCount, formatDate, genId,
 } from './js/utils.js';
 import { SEED_NOTES } from './js/data.js';
@@ -86,6 +86,19 @@ function renderDashboard() {
   $('folderStats').innerHTML = entries.length
     ? entries.map(([f, c]) => `<div class="folder-row"><span>📁 ${escapeHtml(f)}</span><span class="folder-count">${c}</span></div>`).join('')
     : '<div class="empty">Chưa có thư mục</div>';
+
+  // v2: top tags
+  const tt = topTags(state, 6);
+  $('topTags').innerHTML = tt.length
+    ? tt.map(([t, c]) => `<div class="top-tag-row" data-tag="${escapeHtml(t)}"><span>🏷️ #${escapeHtml(t)}</span><span class="top-tag-count">${c}</span></div>`).join('')
+    : '<div class="empty">Chưa có tag</div>';
+  $('topTags').querySelectorAll('.top-tag-row').forEach(el => {
+    el.addEventListener('click', () => {
+      setView('notes');
+      $('tagFilter').value = el.dataset.tag;
+      renderNotes();
+    });
+  });
 }
 
 function colorOf(c) {
@@ -119,21 +132,44 @@ function renderNotes() {
         <div class="note-body">${escapeHtml(excerpt(n.body)) || '<em style="color:var(--muted)">(trống)</em>'}</div>
         <div class="note-tags">${n.tags.map(t => `<span class="note-tag">#${escapeHtml(t)}</span>`).join('')}</div>
         <div class="note-footer"><span>${n.wordCount} từ</span><span>${formatDate(n.updatedAt)}</span></div>
+        <div class="note-actions">
+          <button data-action="pin" title="Ghim / bỏ ghim">${n.pinned ? '📍' : '📌'}</button>
+          <button data-action="copy" title="Copy nội dung">📋</button>
+        </div>
       </div>`).join('')
     : '<div class="empty">Không có ghi chú nào phù hợp ⚒️</div>';
 
   $('notesGrid').querySelectorAll('.note-card').forEach(el => {
-    el.addEventListener('click', () => openEdit(el.dataset.id));
+    el.addEventListener('click', e => {
+      const act = e.target.closest('[data-action]');
+      if (act) {
+        e.stopPropagation();
+        const noteId = el.dataset.id;
+        if (act.dataset.action === 'pin') {
+          state = togglePin(state, noteId);
+          save();
+          renderNotes();
+          toast('Đã ghim / bỏ ghim 📌');
+        } else if (act.dataset.action === 'copy') {
+          const note = state.notes.find(n => n.id === noteId);
+          if (note) copyToClipboard(note.body);
+        }
+        return;
+      }
+      openEdit(el.dataset.id);
+    });
   });
 }
 
 function populateFilters() {
+  // preserve current selection BEFORE rebuilding the option list
+  const prevFolder = $('folderFilter').value;
+  const prevTag = $('tagFilter').value;
   const folders = allFolders(state);
   $('folderFilter').innerHTML = `<option value="">Tất cả thư mục</option>${folders.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('')}`;
   $('tagFilter').innerHTML = `<option value="">Tất cả tags</option>${allTags(state).map(t => `<option value="${escapeHtml(t)}">#${escapeHtml(t)}</option>`).join('')}`;
-  // preserve selection
-  $('folderFilter').value = $('folderFilter').value || '';
-  $('tagFilter').value = $('tagFilter').value || '';
+  if (folders.includes(prevFolder)) $('folderFilter').value = prevFolder;
+  if (allTags(state).includes(prevTag)) $('tagFilter').value = prevTag;
 }
 
 // ---------- form ----------
@@ -153,6 +189,7 @@ function openEdit(id) {
   $('btnCancelEdit').style.display = '';
   $('btnDelete').style.display = '';
   $('btnExport').style.display = '';
+  $('btnCopy').style.display = '';
   $('btnExport').dataset.id = id;
   updateWordCount();
 }
@@ -170,6 +207,7 @@ function clearForm() {
   $('btnCancelEdit').style.display = 'none';
   $('btnDelete').style.display = 'none';
   $('btnExport').style.display = 'none';
+  $('btnCopy').style.display = 'none';
   updateWordCount();
 }
 
@@ -211,17 +249,49 @@ function exportClick() {
   if (!editingId) return;
   const n = state.notes.find(note => note.id === editingId);
   if (!n) return;
-  const md = exportMarkdown(n);
-  const blob = new Blob([md], { type: 'text/markdown' });
+  downloadMarkdown(`${n.title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.md`, exportMarkdown(n));
+  toast('Đã tải Markdown 📄');
+}
+
+function downloadMarkdown(filename, content) {
+  const blob = new Blob([content], { type: 'text/markdown' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${n.title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.md`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  toast('Đã tải Markdown 📄');
+}
+
+function copyToClipboard(text) {
+  const value = String(text || '');
+  if (!value) { toast('Nội dung trống'); return; }
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(value).then(() => toast('Đã copy 📋')).catch(() => fallbackCopy(value));
+  } else {
+    fallbackCopy(value);
+  }
+}
+
+function fallbackCopy(value) {
+  const ta = document.createElement('textarea');
+  ta.value = value;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('Đã copy 📋'); }
+  catch { toast('Không thể copy'); }
+  document.body.removeChild(ta);
+}
+
+function exportAll() {
+  const md = exportAllMarkdown(state);
+  if (!md) { toast('Không có ghi chú nào để xuất'); return; }
+  downloadMarkdown(`notes-forge-export-${new Date().toISOString().slice(0, 10)}.md`, md);
+  toast('Đã xuất toàn bộ 📤');
 }
 
 function updateWordCount() {
@@ -252,5 +322,14 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btnCancelEdit').addEventListener('click', () => { clearForm(); setView('notes'); });
   $('btnDelete').addEventListener('click', deleteNoteClick);
   $('btnExport').addEventListener('click', exportClick);
+  $('btnCopy').addEventListener('click', () => copyToClipboard($('fBody').value));
+  $('btnExportAll').addEventListener('click', exportAll);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      setView('notes');
+      $('searchInput').focus();
+    }
+  });
   renderDashboard();
 });

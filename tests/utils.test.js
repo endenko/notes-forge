@@ -198,3 +198,36 @@ test('seed data structure', () => {
   assert.ok(SEED_NOTES.length >= 6);
   assert.ok(SEED_NOTES.every(n => n.title));
 });
+
+import { topTags, exportAllMarkdown } from '../js/utils.js';
+
+test('topTags returns top tags by frequency (active only)', () => {
+  const s = { notes: [
+    { id: 'a', title: 'A', body: 'x', folder: 'F', tags: ['x', 'y'], color: 'amber', pinned: false, archived: false, updatedAt: '2026-01-01' },
+    { id: 'b', title: 'B', body: 'x', folder: 'F', tags: ['x'], color: 'amber', pinned: false, archived: false, updatedAt: '2026-01-02' },
+    { id: 'c', title: 'C', body: 'x', folder: 'F', tags: ['x', 'z'], color: 'amber', pinned: false, archived: true, updatedAt: '2026-01-03' },
+  ]};
+  const top = topTags(s, 5);
+  assert.equal(top[0][0], 'x');
+  assert.equal(top[0][1], 2);
+  assert.ok(top.find(([t]) => t === 'y'));
+  assert.ok(!top.find(([t]) => t === 'z')); // archived excluded
+});
+
+test('exportAllMarkdown produces single markdown doc', () => {
+  const s = { notes: [
+    { id: 'a', title: 'A1', body: 'body one', folder: 'F1', tags: ['t1'], color: 'amber', pinned: true, archived: false, updatedAt: '2026-12-01T10:00:00Z' },
+    { id: 'b', title: 'B2', body: 'body two', folder: 'F2', tags: [], color: 'amber', pinned: false, archived: false, updatedAt: '2026-12-02T10:00:00Z' },
+  ]};
+  const md = exportAllMarkdown(s);
+  assert.ok(md.includes('NotesForge'));
+  assert.ok(md.includes('A1'));
+  assert.ok(md.includes('B2'));
+  assert.ok(md.includes('body one'));
+  assert.ok(md.includes('Body one') === false); // raw body preserved
+  assert.match(md, /A1/);
+});
+
+test('exportAllMarkdown empty state', () => {
+  assert.equal(exportAllMarkdown({ notes: [] }), '');
+});

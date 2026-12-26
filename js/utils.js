@@ -231,3 +231,31 @@ export function exportMarkdown(note) {
   lines.push(meta.join('  ·  '), '', note.body);
   return lines.join('\n');
 }
+
+// ---------- v2: top tags + export all ----------
+export function topTags(state, n = 6) {
+  const counts = new Map();
+  for (const note of state?.notes || []) {
+    if (note.archived) continue;
+    for (const t of note.tags) counts.set(t, (counts.get(t) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
+export function exportAllMarkdown(state) {
+  const notes = [...(state?.notes || [])].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  if (!notes.length) return '';
+  const lines = ['# ⚒️ NotesForge — Export', '', `> ${notes.length} ghi chú · ${new Date().toLocaleString('vi-VN')}`, '', '---', ''];
+  for (const n of notes) {
+    lines.push(`## 📌 ${n.title}${n.pinned ? ' (ghim)' : ''}`);
+    lines.push('');
+    lines.push(`- 📁 ${n.folder}`);
+    if (n.tags.length) lines.push(`- 🏷️ ${n.tags.join(', ')}`);
+    lines.push(`- 📝 ${n.wordCount} từ`);
+    lines.push(`- 🕒 ${n.updatedAt.slice(0, 19).replace('T', ' ')}`);
+    lines.push('');
+    lines.push(n.body || '_(trống)_');
+    lines.push('', '---', '');
+  }
+  return lines.join('\n');
+}
